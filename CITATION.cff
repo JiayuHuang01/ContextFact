@@ -15,7 +15,7 @@ authors:
 type: software
 license: MIT
 preferred-citation:
-  type: article
+  type: conference-paper
   title: "ContextFact: Remembering Facts in Context for Long-Term Conversational Agents"
   authors:
     - family-names: Huang
@@ -28,6 +28,8 @@ preferred-citation:
       given-names: Zhen
     - family-names: Shi
       given-names: Javen Qinfeng
-  year: 2026
-  journal: "arXiv preprint arXiv:2611.29155"
+  year: 2027
+  collection-title: "The Fifteenth International Conference on Learning Representations (ICLR)"
+  conference:
+    name: "International Conference on Learning Representations (ICLR 2027)"
   url: "https://arxiv.org/abs/2611.29155"
