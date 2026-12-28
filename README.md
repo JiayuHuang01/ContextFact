@@ -1,6 +1,5 @@
-# ContextFact: Remembering Facts in Context for Long-Term Conversational Agents
+# [ICLR 2027] ContextFact: Remembering Facts in Context for Long-Term Conversational Agents
 
-[![ICLR 2027](https://img.shields.io/badge/ICLR%202027-Accepted-166534)](https://iclr.cc/Conferences/2027)
 [![arXiv](https://img.shields.io/badge/arXiv-2611.29155-b31b1b?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2611.29155)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
