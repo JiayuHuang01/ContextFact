@@ -2,7 +2,6 @@
 
 [![arXiv](https://img.shields.io/badge/arXiv-2611.29155-b31b1b?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2611.29155)
 [![Download evaluation artifacts](https://img.shields.io/badge/Artifacts-Download-4285F4?logo=googledrive&logoColor=white)](https://drive.google.com/drive/folders/1zzehPV4h0V4e6lVgpVFSI84aw0PHp1Sc?usp=drive_link)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
 [![LoCoMo](https://img.shields.io/badge/LoCoMo-86.49%25-c0392b)](#results)
 [![LongMemEval-S](https://img.shields.io/badge/LongMemEval--S-91.00%25-c0392b)](#results)
