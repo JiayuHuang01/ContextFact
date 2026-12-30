@@ -1,6 +1,7 @@
 # [ICLR 2027] ContextFact: Remembering Facts in Context for Long-Term Conversational Agents
 
 [![arXiv](https://img.shields.io/badge/arXiv-2611.29155-b31b1b?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2611.29155)
+[![Download evaluation artifacts](https://img.shields.io/badge/Artifacts-Download-4285F4?logo=googledrive&logoColor=white)](https://drive.google.com/drive/folders/1zzehPV4h0V4e6lVgpVFSI84aw0PHp1Sc?usp=drive_link)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
 [![LoCoMo](https://img.shields.io/badge/LoCoMo-86.49%25-c0392b)](#results)
@@ -152,6 +153,10 @@ Across five construction models and five readers on LoCoMo, ContextFact-E accura
 | **ContextFact-E** | **100.00** | **100.00** | **83.46** | **88.72** | 93.59 | 90.00 | **91.00** |
 
 </details>
+
+## Evaluation Artifacts
+
+[Download the LoCoMo and LongMemEval-S artifacts from Google Drive](https://drive.google.com/drive/folders/1zzehPV4h0V4e6lVgpVFSI84aw0PHp1Sc?usp=drive_link). Each ZIP contains the precomputed memory banks, retrieval selections, reader contexts, and evaluation results from our ContextFact-E runs with Qwen3.5-27B.
 
 ## Quick Start
 
