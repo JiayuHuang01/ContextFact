@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ContextFact · ICLR 2027</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="ContextFact keeps each fact together with the context needed to interpret it and links facts across sessions through source-grounded entities. State-of-the-art on LoCoMo and LongMemEval-S with about a fifth of the evidence tokens.">
+<meta property="og:title" content="ContextFact: Remembering Facts in Context for Long-Term Conversational Agents">
+<meta property="og:description" content="Context-preserving fact memories linked to source-grounded entities. 86.49% on LoCoMo and 91.00% on LongMemEval-S with Qwen3.5-27B.">
+<meta property="og:image" content="static/images/teaser_accuracy_tokens.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='6' width='17' height='20' rx='3' fill='%23dce8fa' stroke='%2324569e' stroke-width='2'/%3E%3Ccircle cx='23' cy='12' r='7' fill='%23dcefd8' stroke='%232c7238' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: classic paper project page. Centered hero, full-width alternating bands, 1000px content column.
+   Color follows the paper's own figures: blue = ContextFact (fact view), green = Entity, amber = entity entry / record. */
+:root {
+  --bg: #ffffff;
+  --bg-alt: #f4f6f9;
+  --fg: #17212e;
+  --muted: #586474;
+  --line: #dde3ea;
+  --accent: #1f56a3;
+  --accent-fg: #ffffff;
+  --btn: #17212e;
+  --btn-fg: #ffffff;
+  --fact: #dce8fa;
+  --fact-ink: #24569e;
+  --entity: #dcefd8;
+  --entity-ink: #2c7238;
+  --record: #fcefc7;
+  --record-ink: #85600a;
+  --neutral-chip: #eceff3;
+  --ours: #b3312e;
+  --ours-row: #f2f6fc;
+  --plate: #ffffff;
+  --plate-line: #e3e7ec;
+  --code-bg: #f1f3f6;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --measure: 68ch;
+  --content: 1000px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e131a; --bg-alt: #131a23; --fg: #e4e9ef; --muted: #9ba7b5; --line: #263140;
+    --accent: #8db8f2; --accent-fg: #0e131a; --btn: #e4e9ef; --btn-fg: #0e131a;
+    --fact: #1c3150; --fact-ink: #9cc2f6; --entity: #1c3a24; --entity-ink: #93d49e;
+    --record: #3a3016; --record-ink: #efcc6c; --neutral-chip: #1f2833;
+    --ours: #f08a83; --ours-row: #16202d; --plate: #ffffff; --plate-line: #263140; --code-bg: #161e28;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e131a; --bg-alt: #131a23; --fg: #e4e9ef; --muted: #9ba7b5; --line: #263140;
+  --accent: #8db8f2; --accent-fg: #0e131a; --btn: #e4e9ef; --btn-fg: #0e131a;
+  --fact: #1c3150; --fact-ink: #9cc2f6; --entity: #1c3a24; --entity-ink: #93d49e;
+  --record: #3a3016; --record-ink: #efcc6c; --neutral-chip: #1f2833;
+  --ours: #f08a83; --ours-row: #16202d; --plate: #ffffff; --plate-line: #263140; --code-bg: #161e28;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 16.5px;
+  line-height: 1.65;
+}
+img { max-width: 100%; height: auto; display: block; }
+a { color: var(--accent); text-underline-offset: 2px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
+p { margin: 0; }
+
+.band { width: 100%; }
+.band.alt { background: var(--bg-alt); border-block: 1px solid var(--line); }
+.wrap {
+  max-width: calc(var(--content) + 64px);
+  margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 64px;
+  display: grid;
+  gap: 28px;
+}
+@media (min-width: 720px) { .wrap { padding-left: max(32px, env(safe-area-inset-left, 0px)); padding-right: max(32px, env(safe-area-inset-right, 0px)); } }
+.wrap > * { min-width: 0; }
+
+.sec-head { display: grid; gap: 8px; }
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+h2 { font-size: clamp(1.6rem, 3.2vw, 2.1rem); font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
+h3 { font-size: 1.15rem; font-weight: 600; line-height: 1.3; }
+.prose { max-width: var(--measure); display: grid; gap: 14px; }
+.prose p { color: var(--fg); }
+.lede { font-size: 1.08rem; color: var(--muted); max-width: var(--measure); }
+
+/* ---------- Hero ---------- */
+.hero .wrap { padding-block: 72px 48px; justify-items: center; text-align: center; gap: 22px; }
+.venue {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+.hero h1 { display: grid; gap: 10px; max-width: 900px; }
+.hero h1 .name {
+  font-size: clamp(2.8rem, 8vw, 4.6rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.hero h1 .name .f { color: var(--fact-ink); }
+.hero h1 .sub {
+  font-size: clamp(1.25rem, 3vw, 1.75rem);
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.authors { display: grid; gap: 10px; }
+.authors .who, .authors .institutions {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline;
+}
+.authors .who { column-gap: 20px; font-size: 1.1rem; font-weight: 500; }
+.authors sup { color: var(--fact-ink); font-size: .7em; line-height: 0; margin-left: 2px; }
+.authors .note { display: grid; gap: 2px; color: var(--muted); font-size: 0.95rem; }
+.authors .institutions { column-gap: 18px; }
+@media (max-width: 540px) {
+  .hero .wrap { padding-block: 44px 34px; gap: 18px; }
+  .authors .who { column-gap: 12px; font-size: 1rem; }
+  .authors .note { font-size: .86rem; }
+}
+.links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: var(--btn);
+  color: var(--btn-fg);
+  font-weight: 500;
+  font-size: 15px;
+  text-decoration: none;
+  border: 1px solid var(--btn);
+  transition: transform .15s ease, opacity .15s ease;
+}
+.btn:hover { transform: translateY(-1px); }
+.btn svg { width: 17px; height: 17px; flex: none; }
+
+/* ---------- Teaser ---------- */
+.teaser { display: grid; gap: 32px; align-items: center; }
+@media (min-width: 860px) { .teaser { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); } }
+.tldr { display: grid; gap: 22px; }
+.tldr .big { font-size: 1.2rem; line-height: 1.55; font-weight: 400; }
+.tldr .big b { font-weight: 600; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.stat { background: var(--bg); padding: 16px 18px; display: grid; gap: 4px; align-content: start; }
+.stat .v { font-family: var(--font-display); font-size: 1.85rem; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--ours); }
+.stat .k { font-size: 0.88rem; color: var(--muted); line-height: 1.45; }
+
+/* ---------- Figures ---------- */
+figure { margin: 0; display: grid; gap: 10px; }
+.plate {
+  background: var(--plate);
+  border: 1px solid var(--plate-line);
+  border-radius: 10px;
+  padding: 12px;
+  cursor: zoom-in;
+  display: block;
+  width: 100%;
+  font: inherit;
+  text-align: inherit;
+}
+.plate img { width: 100%; }
+figcaption { font-size: 0.9rem; color: var(--muted); line-height: 1.55; max-width: 92ch; }
+figcaption b { color: var(--fg); font-weight: 600; }
+.panels { display: grid; gap: 16px; align-items: start; }
+@media (min-width: 760px) {
+  .panels.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .panels.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .panels.wide-left { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+}
+.panel { display: grid; gap: 6px; }
+.panel .tag { font-size: 0.85rem; color: var(--muted); text-align: center; }
+
+/* ---------- Findings / principle ---------- */
+.findings { display: grid; gap: 14px; }
+@media (min-width: 760px) { .findings { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.finding { display: grid; gap: 6px; align-content: start; padding-top: 14px; border-top: 2px solid var(--fg); }
+.finding h3 { font-size: 1.02rem; }
+.finding p { font-size: 0.95rem; color: var(--muted); }
+.finding .num { font-variant-numeric: tabular-nums; color: var(--fg); font-weight: 600; }
+.principle {
+  border: 1px solid var(--fact-ink);
+  background: var(--fact);
+  border-radius: 12px;
+  padding: 22px 24px;
+  display: grid;
+  gap: 8px;
+}
+.principle .eyebrow { color: var(--fact-ink); }
+.principle p { font-family: var(--font-display); font-size: clamp(1.1rem, 2.4vw, 1.35rem); line-height: 1.45; font-weight: 500; }
+
+/* ---------- Method ---------- */
+.legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 0.88rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.sw { width: 14px; height: 14px; border-radius: 4px; display: inline-block; border: 1px solid; }
+.sw.fact { background: var(--fact); border-color: var(--fact-ink); }
+.sw.entity { background: var(--entity); border-color: var(--entity-ink); }
+.sw.record { background: var(--record); border-color: var(--record-ink); }
+.stages { display: grid; gap: 28px; }
+@media (min-width: 860px) { .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; } }
+.stage { display: grid; gap: 14px; align-content: start; }
+.stage > h3 { display: flex; align-items: baseline; gap: 10px; }
+.stage > h3 .when { font-family: var(--font-mono); font-size: 12px; font-weight: 400; color: var(--muted); letter-spacing: 0.04em; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; counter-reset: step; }
+.steps li { counter-increment: step; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; }
+.steps li::before {
+  content: counter(step);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  margin-top: 1px;
+}
+.steps b { font-weight: 600; }
+.steps p { font-size: 0.96rem; }
+.variants { display: grid; gap: 12px; }
+@media (min-width: 640px) { .variants { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.variant { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; gap: 6px; background: var(--bg); }
+.variant .vn { font-family: var(--font-display); font-weight: 600; font-size: 1.05rem; }
+.variant .vin { font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); }
+.variant p { font-size: 0.93rem; color: var(--muted); }
+code, .mono { font-family: var(--font-mono); font-size: 0.88em; }
+
+/* ---------- Tab and metric controls ---------- */
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 10px; background: var(--bg-alt); border: 1px solid var(--line); }
+.seg button {
+  font: inherit; font-size: 14px; font-weight: 500;
+  padding: 6px 12px; border-radius: 7px; border: 0; cursor: pointer;
+  background: transparent; color: var(--muted);
+}
+.seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--line); }
+
+/* ---------- Tables ---------- */
+.table-block { display: grid; gap: 12px; }
+.table-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.table-tools .ctrls { display: flex; flex-wrap: wrap; gap: 10px; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 12px; text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: inherit; }
+thead th { font-weight: 600; font-size: 0.82rem; border-bottom: 1px solid var(--line); vertical-align: bottom; background: var(--bg); }
+thead th .n { display: block; font-weight: 400; color: var(--muted); font-size: 0.76rem; }
+tbody tr { background: var(--bg); }
+tbody tr + tr td { border-top: 1px solid var(--line); }
+tbody tr.ref td { color: var(--muted); font-style: italic; }
+tbody tr.ours { background: var(--ours-row); }
+tbody tr.ours td:first-child { font-weight: 600; color: var(--ours); }
+tbody tr.first-ours td { border-top: 1px dashed var(--muted); }
+td.tok { color: var(--muted); }
+td.best { font-weight: 700; }
+td.second { text-decoration: underline; text-underline-offset: 3px; }
+td .d { font-size: 0.78rem; color: var(--muted); margin-left: 4px; }
+td .d.up { color: var(--entity-ink); }
+.table-note { font-size: 0.85rem; color: var(--muted); }
+.results-grid { display: grid; gap: 40px; }
+
+/* ---------- Analysis ---------- */
+.analysis { display: grid; gap: 48px; }
+.a-item { display: grid; gap: 16px; }
+.a-item .prose { gap: 10px; }
+.split { display: grid; gap: 24px; align-items: start; }
+@media (min-width: 860px) { .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+
+/* ---------- Case study ---------- */
+.case-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; }
+#case-study .seg { flex-wrap: nowrap; }
+@media (max-width: 540px) {
+  #case-study .seg { width: 100%; }
+  #case-study .seg button { flex: 1 1 auto; font-size: 13px; padding: 7px 3px; line-height: 1.3; }
+  #case-study .plate { padding: 5px; }
+}
+
+/* ---------- BibTeX ---------- */
+.bib { position: relative; }
+.bib pre {
+  margin: 0; padding: 18px 20px; border-radius: 10px; background: var(--code-bg);
+  border: 1px solid var(--line); overflow-x: auto;
+  font-family: var(--font-mono); font-size: 13.5px; line-height: 1.6;
+}
+.copy {
+  position: absolute; top: 10px; right: 10px;
+  font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 6px; cursor: pointer;
+  background: var(--bg); color: var(--fg); border: 1px solid var(--line);
+}
+@media (max-width: 640px) {
+  .bib pre { padding-top: 52px; white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+footer .wrap { padding-block: 36px; font-size: 0.88rem; color: var(--muted); gap: 6px; }
+
+/* ---------- Lightbox ---------- */
+dialog.lightbox { border: 0; padding: 0; background: transparent; max-width: min(96vw, 1600px); max-height: 94vh; }
+dialog.lightbox::backdrop { background: rgba(8, 12, 18, .82); }
+dialog.lightbox .inner { background: #fff; border-radius: 10px; padding: 14px; display: grid; gap: 8px; }
+dialog.lightbox img { max-height: calc(94vh - 70px); width: auto; margin: 0 auto; }
+dialog.lightbox button { justify-self: end; font: inherit; font-size: 14px; padding: 4px 12px; border-radius: 6px; border: 1px solid #ccd3db; background: #fff; color: #17212e; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<!-- ============================== HERO ============================== -->
+<header class="band hero">
+  <div class="wrap">
+    <span class="venue">ICLR 2027</span>
+    <h1>
+      <span class="name">Context<span class="f">Fact</span></span>
+      <span class="sub">Remembering Facts in Context for Long-Term Conversational Agents</span>
+    </h1>
+    <div class="authors">
+      <div class="who">
+        <span>Jiayu Huang<sup>1<a href="mailto:jiayu.huang@adelaide.edu.au" aria-label="Email Jiayu Huang, corresponding author" title="Corresponding author">∗</a></sup></span>
+        <span>Yichao Cai<sup>1</sup></span>
+        <span>Xinyu Li<sup>1,2,4</sup></span>
+        <span>Zhen Zhang<sup>3</sup></span>
+        <span>Javen Qinfeng Shi<sup>1,2</sup></span>
+      </div>
+      <div class="note">
+        <span><sup>1</sup> Australian Institute for Machine Learning (AIML), Adelaide University</span>
+        <div class="institutions">
+          <span><sup>2</sup> Responsible AI Research Centre</span>
+          <span><sup>3</sup> Oracle</span>
+          <span><sup>4</sup> CSIRO</span>
+        </div>
+      </div>
+    </div>
+    <nav class="links" aria-label="Paper links">
+      <a class="btn" href="static/ContextFact.pdf" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg>
+        Paper
+      </a>
+      <a class="btn" href="https://github.com/JiayuHuang01/ContextFact" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>
+        Code
+      </a>
+      <a class="btn" href="https://arxiv.org/abs/2611.29155" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="m8 9 3 3-3 3M13 15h3"/></svg>
+        arXiv
+      </a>
+      <a class="btn" id="artifact" href="https://drive.google.com/drive/folders/1zzehPV4h0V4e6lVgpVFSI84aw0PHp1Sc?usp=drive_link" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Z"/><path d="m3 7 9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg>
+        Artifact
+      </a>
+      <a class="btn" href="#bibtex">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h4v4c0 3-1.5 5-4 6M14 7h4v4c0 3-1.5 5-4 6"/></svg>
+        BibTeX
+      </a>
+    </nav>
+  </div>
+</header>
+
+<!-- ============================== TEASER ============================== -->
+<section class="band alt" aria-label="Overview">
+  <div class="wrap">
+    <div class="teaser">
+      <figure>
+        <button class="plate" type="button" data-zoom aria-label="Enlarge Figure 1">
+          <img src="static/images/teaser_accuracy_tokens.png" width="1600" height="1367" alt="Scatter plot of overall judge accuracy against average evidence tokens on LoCoMo. ContextFact-E reaches 86.49% at about 2.9k tokens and ContextFact-F 85.32% at about 1.2k tokens; Memora (P) reaches 84.29% at about 14k tokens and Full Context 81.69% at about 20k tokens.">
+        </button>
+        <figcaption><b>Figure 1.</b> Overall judge accuracy versus evidence tokens on LoCoMo with Qwen3.5-27B. ContextFact sits in the top-left corner: higher accuracy with less text for the reader.</figcaption>
+      </figure>
+      <div class="tldr">
+        <p class="big">ContextFact stores each fact <b>together with the context needed to interpret it</b>, even when that context is spread over nonadjacent turns, and links facts across sessions through <b>source-grounded entities</b>. It sets a new state of the art on LoCoMo and LongMemEval-S while reading about a fifth of the evidence used by the strongest baseline.</p>
+        <div class="stats">
+          <div class="stat"><span class="v">86.49%</span><span class="k">overall judge accuracy on LoCoMo (Qwen3.5-27B)</span></div>
+          <div class="stat"><span class="v">91.00%</span><span class="k">overall judge accuracy on LongMemEval-S</span></div>
+          <div class="stat"><span class="v">&minus;79%</span><span class="k">evidence tokens versus Memora (P), the strongest baseline</span></div>
+          <div class="stat"><span class="v">5.6&times;</span><span class="k">faster end-to-end than Memora (P): 1.49 s vs 8.33 s per query</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== DIAGNOSIS ============================== -->
+<section class="band" id="diagnosis">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Motivation</span>
+      <h2>What should a memory keep together?</h2>
+    </div>
+    <p class="lede">End-to-end QA scores mix three things: what construction preserved, what retrieval selected, and how well the reader used it. Two controlled diagnostics on LoCoMo pull these apart.</p>
+
+    <div class="findings">
+      <div class="finding">
+        <h3>Retrieval is not the only bottleneck</h3>
+        <p>Given each complete memory bank with no retrieval at all, all <span class="num">7</span> baseline banks still fall below the raw dialogue on single-hop questions. Some answers were lost during construction.</p>
+      </div>
+      <div class="finding">
+        <h3>Reading everything is not ideal either</h3>
+        <p>Keeping only the sessions that contain the evidence beats reading the full history by <span class="num">4.61&ndash;17.44</span> points on multi-hop and temporal questions. Selective access helps.</p>
+      </div>
+      <div class="finding">
+        <h3>Unit boundaries change what is found</h3>
+        <p>At the same unique-turn budget, retrieving adjacent-turn windows beats single turns on accuracy and gold-turn recall, but wider windows bring no consistent further gain.</p>
+      </div>
+    </div>
+
+    <figure>
+      <div class="panels three">
+        <div class="panel">
+          <button class="plate" type="button" data-zoom aria-label="Enlarge panel (a)"><img src="static/images/diag_fullbank.png" width="1600" height="1445" loading="lazy" alt="Single-hop judge accuracy against bank length for seven baseline memory banks, all below the Full Context line at 92.15%."></button>
+          <span class="tag">(a) Single-hop answerability</span>
+        </div>
+        <div class="panel">
+          <button class="plate" type="button" data-zoom aria-label="Enlarge panel (b)"><img src="static/images/diag_loss_cases.png" width="1600" height="1259" loading="lazy" alt="Two illustrations of construction-time loss: a fact that drops the number of mugs bought, and facts that keep two statements but lose why the necklace matters."></button>
+          <span class="tag">(b) Construction-time loss</span>
+        </div>
+        <div class="panel">
+          <button class="plate" type="button" data-zoom aria-label="Enlarge panel (c)"><img src="static/images/diag_scope.png" width="1600" height="1448" loading="lazy" alt="Bar chart comparing Full Context and Gold-Session on multi-hop and temporal questions; Gold-Session is higher in every setting."></button>
+          <span class="tag">(c) Evidence-scope comparison</span>
+        </div>
+      </div>
+      <figcaption><b>Figure 2.</b> (a) Single-hop judge accuracy when the reader sees each complete memory bank (LoCoMo, Qwen3.5-27B); bank length is normalized by Full Context. (b) Two ways construction can make an answer unrecoverable: dropping a queried detail, or keeping the statements but losing the relation between them. (c) Full Context versus Gold-Session, which keeps only complete sessions that contain annotated evidence.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="panels three">
+        <div class="panel">
+          <button class="plate" type="button" data-zoom aria-label="Enlarge panel (a)"><img src="static/images/window_design.png" width="1600" height="1226" loading="lazy" alt="Diagram: a session is indexed as single turns or overlapping windows of 2 to n turns; retrieved units are expanded and deduplicated to K unique turns for the reader."></button>
+          <span class="tag">(a) Retrieval-unit comparison</span>
+        </div>
+        <div class="panel">
+          <button class="plate" type="button" data-zoom aria-label="Enlarge panel (b)"><img src="static/images/window_qa.png" width="1600" height="1228" loading="lazy" alt="Line chart of single-hop judge accuracy against retrieved turns K for turn, window-2, window-3 and window-5 units."></button>
+          <span class="tag">(b) Single-hop QA accuracy</span>
+        </div>
+        <div class="panel">
+          <button class="plate" type="button" data-zoom aria-label="Enlarge panel (c)"><img src="static/images/window_recall.png" width="1600" height="1224" loading="lazy" alt="Line chart of single-hop gold-turn recall against retrieved turns K; window-2 is highest at every budget."></button>
+          <span class="tag">(c) Single-hop gold-turn recall</span>
+        </div>
+      </div>
+      <figcaption><b>Figure 3.</b> How retrieval-unit boundaries affect evidence access (LoCoMo single-hop, dense retrieval, Qwen3.5-27B). Every setting gives the reader the same number of unique turns, so the differences come from which turns are retrieved together.</figcaption>
+    </figure>
+
+    <div class="principle" role="note">
+      <span class="eyebrow">Design principle</span>
+      <p>Memory boundaries should follow the dependencies required for interpretation, not a fixed contextual span, while preserving separately retrievable units that can be selectively connected at query time.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== METHOD ============================== -->
+<section class="band alt" id="method">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Method</span>
+      <h2>Two linked views of one conversation</h2>
+    </div>
+    <p class="lede">The <b>fact view</b> keeps each fact with the context needed to read it. The <b>entity view</b> reconstructs what the conversation says about each recurring person, object, project or place across sessions. Provenance links connect every entity record to the ContextFacts that support it.</p>
+    <div class="legend" aria-label="Color legend used in the figures">
+      <span><i class="sw fact"></i>ContextFact (fact view)</span>
+      <span><i class="sw entity"></i>Entity (entity view)</span>
+      <span><i class="sw record"></i>Entity entry / record</span>
+    </div>
+    <figure>
+      <button class="plate" type="button" data-zoom aria-label="Enlarge Figure 4"><img src="static/images/method_overview.png" width="2400" height="1030" loading="lazy" alt="Overview of ContextFact. Top: context-preserving fact extraction from dialogue sessions, the linked two-view memory with an entity view above a fact view joined by provenance links, and dual-view retrieval with entity-linked expansion, reranking and readout. Bottom: entity-view construction through cross-session binding, topic-based grouping and source-grounded reconstruction."></button>
+      <figcaption><b>Figure 4.</b> (a) ContextFact extracts context-preserving fact memories and linked session-level entity entries from each session. At query time both views are retrieved; one entity-linked expansion lets retrieved facts activate entities and expose further facts; the two pools are reranked separately and passed to the reader. (b) Entity entries are aligned across sessions, grouped by topic, and reconstructed by rereading the linked source dialogue. Click any figure to enlarge it.</figcaption>
+    </figure>
+
+    <div class="stages">
+      <div class="stage">
+        <h3>Building memory <span class="when">once per conversation</span></h3>
+        <ol class="steps">
+          <li><p><b>Context-preserving fact extraction.</b> Deterministic rules first annotate relative dates in place, e.g. <code>yesterday (May 7, 2023)</code>. One LLM call per session then writes ContextFacts, each organized around a focal fact and the circumstances, reasons, progress or outcome needed to read it on its own, gathered across nonadjacent turns if needed. The same call emits session-level entity entries linked to those facts.</p></li>
+          <li><p><b>Cross-session entity binding.</b> Sessions are replayed in order. Each new entry retrieves candidate entities with dense similarity and BM25, and an LLM decides whether it joins one of them or starts a new entity.</p></li>
+          <li><p><b>Source-grounded entity reconstruction.</b> Provisional entities are grouped by topic. For each group the LLM rereads the original turns behind the linked facts, merges or splits referents, and writes final entities: a name, a summary, and records that cite their supporting ContextFacts.</p></li>
+        </ol>
+      </div>
+      <div class="stage">
+        <h3>Answering a question <span class="when">per query</span></h3>
+        <ol class="steps">
+          <li><p><b>Dual-view retrieval.</b> Hybrid dense and BM25 search with reciprocal rank fusion returns candidate ContextFacts and candidate entities. Entities are matched on their name and summary only.</p></li>
+          <li><p><b>One-hop entity-linked expansion.</b> Retrieved facts activate the entities that cite them, and every pooled entity adds the facts behind its records. The expansion runs once, with no recursive traversal.</p></li>
+          <li><p><b>Independent reranking and readout.</b> A cross-encoder reranks the fact pool and the entity pool separately, scoring entities on their complete text. The reader receives the top ContextFacts followed by the top complete entities.</p></li>
+        </ol>
+        <div class="variants">
+          <div class="variant"><span class="vn">ContextFact-F</span><span class="vin">reader input: CF10</span><p>Fact view only. Retrieve, rerank, read ten ContextFacts.</p></div>
+          <div class="variant"><span class="vn">ContextFact-E</span><span class="vin">reader input: CF10 + E10</span><p>Full method. Both views, entity-linked expansion and entity readout.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== RESULTS ============================== -->
+<section class="band" id="results">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Results</span>
+      <h2>Best accuracy with a fraction of the evidence</h2>
+    </div>
+    <p class="lede">Each system runs its own native retrieval pipeline. ContextFact-E has the highest overall judge accuracy on both benchmarks and with both backbones, and the entity view helps most on questions that connect evidence across sessions: with Qwen3.5-27B it raises LoCoMo multi-hop accuracy from 76.95% to 84.04%. Adding the entity view does lower open-domain accuracy for both backbones; the paper analyzes this in Appendix H.</p>
+
+    <div class="results-grid">
+      <div class="table-block">
+        <div class="table-tools">
+          <h3>LoCoMo</h3>
+          <div class="ctrls">
+            <div class="seg" role="group" aria-label="Backbone model">
+              <button type="button" id="bb-gpt" data-bb="gpt" aria-pressed="false">GPT-4.1-mini</button>
+              <button type="button" id="bb-qwen" data-bb="qwen" aria-pressed="true">Qwen3.5-27B</button>
+            </div>
+            <div class="seg" role="group" aria-label="Metric">
+              <button type="button" id="m-J" data-metric="2" aria-pressed="true">Judge</button>
+              <button type="button" id="m-F1" data-metric="0" aria-pressed="false">F1</button>
+              <button type="button" id="m-B1" data-metric="1" aria-pressed="false">BLEU-1</button>
+            </div>
+          </div>
+        </div>
+        <div class="scroll"><table id="locomo-table"></table></div>
+        <p class="table-note">Tokens is the mean reader-evidence length per question. <b>Bold</b> marks the best and <u>underline</u> the second-best score within each backbone; Full Context is a reference and is not ranked. * Memora uses its higher-performing policy variant (P). &dagger; AtomMem uses the authors' released pre-extracted facts.</p>
+      </div>
+
+      <div class="table-block">
+        <div class="table-tools"><h3>LongMemEval-S <span class="mono" style="font-weight:400;color:var(--muted);font-size:13px">&nbsp;Qwen3.5-27B &middot; judge accuracy</span></h3></div>
+        <div class="scroll"><table id="lme-table"></table></div>
+        <p class="table-note">500 questions. Same conventions as above. Full Context reads 103,726 tokens per question on average.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== ANALYSIS ============================== -->
+<section class="band alt" id="analysis">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Analysis</span>
+      <h2>Why it works</h2>
+    </div>
+
+    <div class="analysis">
+      <div class="a-item">
+        <h3>Complete ContextFacts win under a fixed evidence budget</h3>
+        <div class="prose"><p>With every system capped at the same reader-evidence budget, ContextFact-F has the highest overall accuracy at every cap from 0.5k to 4k tokens, using RRF retrieval alone without the reranker or entities. Splitting the same bank into verbatim sentences or rewritten atomic facts lowers accuracy at every budget.</p></div>
+        <figure>
+          <div class="panels wide-left">
+            <div class="panel">
+              <button class="plate" type="button" data-zoom aria-label="Enlarge panel (a)"><img src="static/images/budget_systems.png" width="1600" height="903" loading="lazy" alt="Grouped bar chart of overall accuracy at 0.5k, 1k, 2k and 4k token caps for LightMem, SimpleMem, Nemori, Memora (S) and ContextFact-F; ContextFact-F is highest at every cap, reaching 84.61% at 4k."></button>
+              <span class="tag">(a) Memory-system comparison</span>
+            </div>
+            <div class="panel">
+              <button class="plate" type="button" data-zoom aria-label="Enlarge panel (b)"><img src="static/images/budget_decomposition.png" width="1600" height="1341" loading="lazy" alt="Grouped bar chart comparing sentence splits, atomic facts and complete ContextFacts at four budgets; complete ContextFacts are highest at every budget."></button>
+              <span class="tag">(b) Memory decomposition</span>
+            </div>
+          </div>
+          <figcaption><b>Figure 5.</b> Overall judge accuracy on LoCoMo with Qwen3.5-27B under reader-evidence caps of 0.5k, 1k, 2k and 4k tokens. Memora (S) uses its semantic retriever.</figcaption>
+        </figure>
+      </div>
+
+      <div class="a-item">
+        <h3>Construction choices: rule-guided dates and rereading the source</h3>
+        <div class="prose"><p>Resolving relative dates with deterministic rules before extraction beats asking the LLM to normalize them jointly by 3.74 temporal points with both backbones; joint normalization sometimes invents wrong absolute dates. Rebuilding entities from the source dialogue beats using the provisional entities directly by 1.17 overall points with both backbones, and beats rebuilding them from stored ContextFacts by 0.91 and 0.65 points.</p></div>
+        <figure>
+          <div class="panels two">
+            <div class="panel">
+              <button class="plate" type="button" data-zoom aria-label="Enlarge panel (a)"><img src="static/images/ablation_temporal.png" width="1600" height="890" loading="lazy" alt="Bar chart of temporal judge accuracy for no temporal guidance, joint normalization and rule-guided normalization with two backbones; rule-guided is highest."></button>
+              <span class="tag">(a) Temporal normalization</span>
+            </div>
+            <div class="panel">
+              <button class="plate" type="button" data-zoom aria-label="Enlarge panel (b)"><img src="static/images/ablation_entity_recon.png" width="1600" height="890" loading="lazy" alt="Bar chart of overall judge accuracy for provisional entities, reconstruction from ContextFacts and source-grounded reconstruction with two backbones; source-grounded is highest."></button>
+              <span class="tag">(b) Entity reconstruction</span>
+            </div>
+          </div>
+          <figcaption><b>Figure 6.</b> Construction ablations on LoCoMo. Within each backbone, all variants share the same downstream configuration.</figcaption>
+        </figure>
+      </div>
+
+      <div class="a-item">
+        <h3>The entity view does two jobs</h3>
+        <div class="prose"><p>Its links surface facts that direct retrieval misses, and its complete entities give the reader organized cross-session evidence. Reading the entities matters more than reading more facts: replacing the ten entities with twenty extra ContextFacts lowers multi-hop accuracy by 2.83 points, even though recall goes up and the input gets longer.</p></div>
+        <div class="scroll">
+          <table aria-label="Entity-linked expansion and entity readout ablations on LoCoMo with Qwen3.5-27B">
+            <thead><tr><th>Variant</th><th>Reader input</th><th>Tokens</th><th>Multi-hop J</th><th>Linked-turn recall</th><th>Overall J</th></tr></thead>
+            <tbody>
+              <tr class="ours"><td>Full method</td><td class="tok">CF10 + E10</td><td class="tok">2,907</td><td class="best">84.04</td><td>92.02</td><td class="best">86.49</td></tr>
+              <tr><td>w/o fact expansion</td><td class="tok">CF10 + E10</td><td class="tok">2,889</td><td>82.27<span class="d">&minus;1.77</span></td><td>91.43<span class="d">&minus;0.59</span></td><td>86.04<span class="d">&minus;0.45</span></td></tr>
+              <tr><td>w/o entity readout</td><td class="tok">CF10</td><td class="tok">1,171</td><td>78.37<span class="d">&minus;5.67</span></td><td>86.14<span class="d">&minus;5.88</span></td><td>85.84<span class="d">&minus;0.65</span></td></tr>
+              <tr><td>w/o both (= ContextFact-F)</td><td class="tok">CF10</td><td class="tok">1,153</td><td>76.95<span class="d">&minus;7.09</span></td><td>80.03<span class="d">&minus;11.99</span></td><td>85.32<span class="d">&minus;1.17</span></td></tr>
+              <tr><td>Replace E10 with 20 CFs</td><td class="tok">CF30</td><td class="tok">3,501</td><td>81.21<span class="d">&minus;2.83</span></td><td>93.69<span class="d up">+1.67</span></td><td>85.65<span class="d">&minus;0.84</span></td></tr>
+              <tr><td>Direct CF retrieval (60&rarr;30)</td><td class="tok">CF30</td><td class="tok">3,433</td><td>80.14<span class="d">&minus;3.90</span></td><td>92.03<span class="d up">+0.01</span></td><td>85.39<span class="d">&minus;1.10</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="table-note">LoCoMo, Qwen3.5-27B. Differences are relative to the full method. Linked-turn recall is the share of annotated supporting turns covered by the source turns of the selected items.</p>
+      </div>
+
+      <div class="split">
+        <div class="a-item">
+          <h3>The entity pipeline transfers to other memory banks</h3>
+          <div class="prose"><p>Applying our entity construction, retrieval and readout to SeCom segments, SimpleMem facts and EMem events beats giving each baseline more of its own units at a matched token count, by 1.10 to 8.12 points.</p></div>
+          <div class="scroll">
+            <table aria-label="Transfer of the entity pipeline to existing memory banks">
+              <thead><tr><th>Memory bank</th><th>+Budget J</th><th>+Entity J</th><th>&Delta;J</th></tr></thead>
+              <tbody>
+                <tr><td colspan="4" style="color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.06em">GPT-4.1-mini</td></tr>
+                <tr><td>SeCom</td><td>80.58</td><td class="best">84.68</td><td>+4.10</td></tr>
+                <tr><td>SimpleMem</td><td>83.38</td><td class="best">84.81</td><td>+1.43</td></tr>
+                <tr><td>EMem</td><td>83.12</td><td class="best">84.22</td><td>+1.10</td></tr>
+                <tr><td colspan="4" style="color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.06em">Qwen3.5-27B</td></tr>
+                <tr><td>SeCom</td><td>77.01</td><td class="best">85.13</td><td>+8.12</td></tr>
+                <tr><td>SimpleMem</td><td>77.01</td><td class="best">78.38</td><td>+1.37</td></tr>
+                <tr><td>EMem</td><td>80.32</td><td class="best">82.27</td><td>+1.95</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="a-item">
+          <h3>Fast at query time</h3>
+          <div class="prose"><p>On LoCoMo with GPT-4.1-mini, ContextFact-F slightly beats Memora (P) while cutting mean end-to-end latency from 8.33 s to 0.95 s. ContextFact-E adds the entity view and stays 5.6&times; faster.</p></div>
+          <div class="scroll">
+            <table aria-label="Efficiency comparison on LoCoMo with GPT-4.1-mini">
+              <thead><tr><th>Method</th><th>Build input<span class="n">k tokens / conv.</span></th><th>Search<span class="n">s / query</span></th><th>End-to-end<span class="n">s / query</span></th><th>Overall J</th></tr></thead>
+              <tbody>
+                <tr><td>Nemori</td><td>171.5</td><td>0.42</td><td>1.29</td><td>82.47</td></tr>
+                <tr><td>Memora (P)</td><td>609.4</td><td>6.69</td><td>8.33</td><td>85.32</td></tr>
+                <tr class="ours first-ours"><td>ContextFact-F</td><td>100.9</td><td>0.18</td><td>0.95</td><td>85.58</td></tr>
+                <tr class="ours"><td>ContextFact-E</td><td>273.5</td><td>0.70</td><td>1.49</td><td class="best">87.27</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="table-note">Means over all queries. The paper's Table 16 lists all systems with P50 and P95 latencies.</p>
+        </div>
+      </div>
+
+      <div class="a-item">
+        <h3>Build with one model, answer with another</h3>
+        <div class="split">
+          <div class="prose"><p>Across five construction models and five readers, swapping the construction model with the reader fixed moves ContextFact-E accuracy by only 0.7&ndash;1.9 points, while swapping the reader moves it by 6.8&ndash;8.1 points. A cheap model can build the memory and a stronger one can read it: Opus 5.5 reaches 93.57% reading memories built by Qwen3.5-27B, close to the 93.96% it reaches with its own.</p></div>
+          <figure>
+            <button class="plate" type="button" data-zoom aria-label="Enlarge construction and reader transfer heatmap"><img src="static/images/transfer_construction_reader.png" width="1600" height="903" loading="lazy" alt="Heatmap of ContextFact-E judge accuracy for five construction models by five reader models; values range from 85.58 to 93.96, with the Opus 5.5 reader column highest."></button>
+            <figcaption>ContextFact-E judge accuracy on LoCoMo by construction model (rows) and reader (columns).</figcaption>
+          </figure>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== EXAMPLE ============================== -->
+<section class="band" id="example">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Example</span>
+      <h2>One session, three ways to cut it</h2>
+    </div>
+    <figure>
+      <button class="plate" type="button" data-zoom aria-label="Enlarge Figure 8">
+        <img src="static/images/case_study_1.png" width="1600" height="1452" loading="lazy" alt="AtomMem, SeCom and ContextFact divide the same LoCoMo conversation into different memory units. ContextFact groups Nate’s comments about his tournament and turtles across turns 3, 9 and 11, keeping Joanna’s story about Tilly in a separate memory.">
+      </button>
+      <figcaption><b>Figure 8.</b> Preserving context across nonadjacent turns.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================== CASE STUDY ============================== -->
+<section class="band alt" id="case-study" aria-labelledby="case-title">
+  <div class="wrap">
+    <div class="case-head">
+      <div class="sec-head">
+        <span class="eyebrow">LoCoMo</span>
+        <h2 id="case-title">Case Study</h2>
+      </div>
+      <div class="seg" role="tablist" aria-label="LoCoMo case study">
+        <button type="button" role="tab" aria-selected="true" id="tab-children" aria-controls="case-children">John’s children</button>
+        <button type="button" role="tab" aria-selected="false" id="tab-flood" aria-controls="case-flood" tabindex="-1">The flood</button>
+        <button type="button" role="tab" aria-selected="false" id="tab-cars" aria-controls="case-cars" tabindex="-1">Calvin’s cars</button>
+      </div>
+    </div>
+    <div id="case-children" role="tabpanel" aria-labelledby="tab-children">
+      <figure>
+        <button class="plate" type="button" data-zoom aria-label="Enlarge Figure 10">
+          <img src="static/images/case_figure_10.png" width="2000" height="1198" loading="lazy" alt="Asked for the names of John’s children, direct fact retrieval finds Kyle. The entity for John’s children also links to a family trip for Sara’s birthday, giving the full answer, Kyle and Sara.">
+        </button>
+        <figcaption><b>Figure 10.</b> Entity-linked expansion recovers evidence missed by direct fact retrieval.</figcaption>
+      </figure>
+    </div>
+    <div id="case-flood" role="tabpanel" aria-labelledby="tab-flood" hidden>
+      <figure>
+        <button class="plate" type="button" data-zoom aria-label="Enlarge Figure 11">
+          <img src="static/images/case_figure_11.png" width="2000" height="1290" loading="lazy" alt="John reports a flood in his old area. Both facts are available. The flood entity connects that phrase to the place he named in an earlier session, West County.">
+        </button>
+        <figcaption><b>Figure 11.</b> Entity readout resolves cross-session references.</figcaption>
+      </figure>
+    </div>
+    <div id="case-cars" role="tabpanel" aria-labelledby="tab-cars" hidden>
+      <figure>
+        <button class="plate" type="button" data-zoom aria-label="Enlarge Figure 12">
+          <img src="static/images/case_figure_12.png" width="2000" height="1475" loading="lazy" alt="Calvin mentions Ferraris three times. The entity records link the first purchase and a later service to the same red Ferrari, then identify a second purchase. He owns two Ferraris.">
+        </button>
+        <figcaption><b>Figure 12.</b> Entity readout supports counting distinct objects across sessions.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== BIBTEX ============================== -->
+<section class="band" id="bibtex">
+  <div class="wrap">
+    <div class="sec-head"><h2>BibTeX</h2></div>
+    <div class="bib">
+      <pre id="bibtex-text"><code>@inproceedings{huang2027contextfact,
+  title         = {{ContextFact}: Remembering Facts in Context for Long-Term Conversational Agents},
+  author        = {Jiayu Huang and Yichao Cai and Xinyu Li and Zhen Zhang and Javen Qinfeng Shi},
+  booktitle     = {The Fifteenth International Conference on Learning Representations (ICLR)},
+  year          = {2027},
+  eprint        = {2611.29155},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url           = {https://arxiv.org/abs/2611.29155}
+}</code></pre>
+      <button class="copy" type="button" id="copy-bib">Copy</button>
+    </div>
+  </div>
+</section>
+
+<footer class="band alt">
+  <div class="wrap">
+    <p>Figures and numbers are taken from the paper. Code is released under the MIT License.</p>
+  </div>
+</footer>
+
+<dialog class="lightbox" id="lightbox" aria-label="Enlarged figure">
+  <div class="inner">
+    <button type="button" id="lightbox-close">Close</button>
+    <img id="lightbox-img" src="" alt="">
+  </div>
+</dialog>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ------------------------------------------------------------------
+     LoCoMo main table (paper Table 1). Per row: name, tokens, then
+     F1, B1, J for Single-hop, Temporal, Multi-hop, Open-domain, Overall.
+     ------------------------------------------------------------------ */
+  var LOCOMO = {
+    gpt: [
+      ["Full Context", 20441, [64.36,56.73,89.77, 58.98,48.29,80.06, 44.46,33.38,80.14, 27.29,22.00,58.33, 57.28,48.53,84.03]],
+      ["RAG", 1945, [49.64,43.45,70.04, 48.74,42.43,57.32, 36.09,23.03,58.51, 24.14,19.65,47.92, 45.38,38.01,63.90]],
+      ["SeCom", 1707, [54.61,48.12,79.07, 50.20,40.50,62.93, 37.64,27.15,64.18, 28.20,21.28,56.25, 48.94,41.02,71.56]],
+      ["Mem0", 1408, [41.70,36.63,63.85, 49.24,42.24,65.11, 34.64,25.17,60.64, 20.96,15.33,41.67, 40.68,34.37,62.14]],
+      ["A-Mem", 1174, [54.20,48.46,75.98, 46.60,38.85,70.09, 31.78,22.21,54.61, 17.33,14.88,37.50, 46.21,39.55,68.44]],
+      ["MemoryOS", 4941, [51.51,45.29,79.43, 46.86,35.73,55.45, 35.28,27.21,70.57, 28.37,24.45,64.58, 46.13,38.69,71.88]],
+      ["LightMem", 2484, [53.74,46.83,83.95, 57.14,44.54,80.69, 41.28,32.86,74.47, 25.54,20.32,53.12, 50.41,42.14,79.61]],
+      ["AtomMem†", 1959, [55.57,48.59,82.76, 61.13,54.49,74.14, 42.45,32.95,74.82, 30.23,24.08,53.12, 52.75,45.43,77.66]],
+      ["SimpleMem", 2016, [56.96,49.87,86.80, 37.73,30.12,78.19, 40.06,30.43,72.34, 24.64,19.46,50.00, 47.84,40.29,80.06]],
+      ["EMem", 1660, [55.47,49.31,84.78, 57.04,46.69,77.57, 40.52,31.94,74.47, 27.95,23.44,53.12, 51.35,43.97,79.42]],
+      ["Nemori", 4662, [55.72,49.31,89.54, 58.82,49.98,78.50, 42.99,33.18,76.95, 27.21,21.17,50.00, 52.26,44.74,82.47]],
+      ["Memora (P)*", 12262, [60.88,53.49,90.73, 62.09,49.09,83.49, 43.79,34.00,80.14, 26.55,21.25,59.38, 55.86,46.99,85.32]],
+      ["ContextFact-F", 932, [59.45,52.42,90.37, 62.47,53.47,85.67, 43.01,32.61,78.37, 32.90,27.24,64.58, 55.41,47.44,85.58]],
+      ["ContextFact-E", 4139, [59.36,51.81,91.44, 64.31,55.28,89.72, 45.06,35.43,81.56, 29.82,24.05,59.38, 55.93,47.80,87.27]]
+    ],
+    qwen: [
+      ["Full Context", 20441, [65.67,55.22,92.15, 52.07,42.69,66.36, 45.18,34.26,78.72, 26.27,23.63,50.00, 56.63,46.80,81.69]],
+      ["RAG", 1945, [48.72,39.61,68.73, 41.50,33.07,52.34, 32.87,22.20,54.96, 23.17,19.52,44.79, 42.72,33.81,61.30]],
+      ["SeCom", 2055, [53.99,44.18,77.76, 46.41,36.68,55.45, 35.39,26.24,60.99, 22.91,20.07,43.75, 47.07,37.83,67.92]],
+      ["Mem0", 1265, [46.22,38.79,65.99, 49.58,37.79,58.57, 39.19,30.14,66.67, 23.49,19.43,38.54, 44.22,35.79,62.86]],
+      ["A-Mem", 1384, [46.59,41.69,64.21, 35.25,29.21,49.22, 30.77,22.92,53.19, 17.12,13.94,36.46, 39.49,33.92,57.34]],
+      ["MemoryOS", 4220, [52.03,46.88,71.82, 38.80,28.39,44.24, 35.83,28.13,64.89, 23.44,19.73,43.75, 44.52,37.90,63.05]],
+      ["LightMem", 1830, [53.48,42.48,81.81, 61.04,47.29,79.44, 40.59,31.58,73.40, 22.44,19.84,46.88, 50.76,40.07,77.60]],
+      ["AtomMem†", 1901, [56.03,48.73,82.16, 60.65,53.59,73.52, 40.70,30.77,72.70, 25.36,19.84,48.96, 52.27,44.65,76.56]],
+      ["SimpleMem", 1529, [50.42,41.16,76.69, 47.01,37.76,83.49, 39.54,31.78,71.63, 19.27,15.97,45.83, 45.78,37.16,75.26]],
+      ["EMem", 1449, [52.65,42.12,82.40, 65.62,53.92,77.26, 38.81,28.94,68.44, 25.93,22.22,50.00, 51.15,40.92,76.75]],
+      ["Nemori", 3421, [56.83,47.04,87.75, 58.94,50.14,74.45, 39.98,31.27,73.76, 26.18,22.05,52.08, 52.27,43.24,80.19]],
+      ["Memora (P)*", 14156, [61.70,51.60,90.37, 64.95,52.10,81.62, 44.97,35.42,80.85, 25.22,21.64,50.00, 57.04,46.88,84.29]],
+      ["ContextFact-F", 1153, [61.71,50.27,90.49, 65.54,54.53,88.47, 43.00,33.80,76.95, 25.51,20.80,54.17, 56.83,46.30,85.32]],
+      ["ContextFact-E", 2907, [60.65,50.29,90.49, 64.96,54.65,88.79, 45.33,36.25,84.04, 26.96,23.37,51.04, 56.64,46.95,86.49]]
+    ]
+  };
+  var LOCOMO_COLS = [["Single-hop", "n = 841"], ["Temporal", "n = 321"], ["Multi-hop", "n = 282"], ["Open-domain", "n = 96"], ["Overall", "n = 1,540"]];
+
+  /* LongMemEval-S (paper Table 2), judge accuracy. */
+  var LME_COLS = [["Single-User", "n = 70"], ["Single-Assistant", "n = 56"], ["Multi-Session", "n = 133"], ["Temporal", "n = 133"], ["Knowledge-Update", "n = 78"], ["Single-Preference", "n = 30"], ["Overall", "n = 500"]];
+  var LME = [
+    ["Full Context", 103726, [94.29, 98.21, 75.19, 77.44, 91.03, 70.00, 83.20]],
+    ["RAG", 1965, [77.14, 92.86, 24.06, 28.57, 60.26, 73.33, 49.00]],
+    ["SeCom", 6537, [88.57, 100.00, 65.41, 68.42, 87.18, 83.33, 77.80]],
+    ["Mem0", 1192, [94.29, 14.29, 78.20, 82.71, 91.03, 83.33, 76.80]],
+    ["LightMem", 2896, [94.29, 14.29, 78.95, 87.97, 92.31, 80.00, 78.40]],
+    ["SimpleMem", 1231, [90.00, 50.00, 74.44, 77.44, 84.62, 80.00, 76.60]],
+    ["EMem", 1168, [94.29, 100.00, 77.44, 85.71, 92.31, 83.33, 87.20]],
+    ["Nemori", 2931, [98.57, 80.36, 74.44, 73.68, 83.33, 96.67, 81.00]],
+    ["Memora (P)", 13588, [98.57, 98.21, 81.20, 84.21, 94.87, 93.33, 89.20]],
+    ["ContextFact-F", 974, [97.14, 96.43, 80.45, 84.21, 91.03, 86.67, 87.60]],
+    ["ContextFact-E", 2854, [100.00, 100.00, 83.46, 88.72, 93.59, 90.00, 91.00]]
+  ];
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;"}[c]; }); }
+  function isRef(name) { return name === "Full Context"; }
+  function isOurs(name) { return name.indexOf("ContextFact") === 0; }
+
+  // Best and second-best distinct values per column, ignoring the reference row.
+  function rankCols(rows, ncols, pick) {
+    var out = [];
+    for (var c = 0; c < ncols; c++) {
+      var vals = rows.filter(function (r) { return !isRef(r[0]); }).map(function (r) { return pick(r, c); });
+      var uniq = vals.filter(function (v, i) { return vals.indexOf(v) === i; }).sort(function (a, b) { return b - a; });
+      out.push({ best: uniq[0], second: uniq[1] });
+    }
+    return out;
+  }
+
+  function renderTable(el, cols, rows, pick) {
+    var ranks = rankCols(rows, cols.length, pick);
+    var h = "<thead><tr><th>Method</th><th>Tokens</th>";
+    cols.forEach(function (c) { h += "<th>" + esc(c[0]) + "<span class=\"n\">" + esc(c[1]) + "</span></th>"; });
+    h += "</tr></thead><tbody>";
+    var seenOurs = false;
+    rows.forEach(function (r) {
+      var cls = [];
+      if (isRef(r[0])) cls.push("ref");
+      if (isOurs(r[0])) { cls.push("ours"); if (!seenOurs) { cls.push("first-ours"); seenOurs = true; } }
+      h += "<tr class=\"" + cls.join(" ") + "\"><td>" + esc(r[0]) + "</td><td class=\"tok\">" + r[1].toLocaleString("en-US") + "</td>";
+      for (var c = 0; c < cols.length; c++) {
+        var v = pick(r, c), k = "";
+        if (!isRef(r[0])) { if (v === ranks[c].best) k = "best"; else if (v === ranks[c].second) k = "second"; }
+        h += "<td" + (k ? " class=\"" + k + "\"" : "") + ">" + v.toFixed(2) + "</td>";
+      }
+      h += "</tr>";
+    });
+    el.innerHTML = h + "</tbody>";
+  }
+
+  var state = { bb: "qwen", metric: 2 };
+  var locomoEl = document.getElementById("locomo-table");
+  function drawLocomo() {
+    renderTable(locomoEl, LOCOMO_COLS, LOCOMO[state.bb], function (r, c) { return r[2][c * 3 + state.metric]; });
+    var m = ["F1", "BLEU-1", "judge accuracy"][state.metric];
+    var b = state.bb === "gpt" ? "GPT-4.1-mini" : "Qwen3.5-27B";
+    locomoEl.setAttribute("aria-label", "LoCoMo " + m + " with " + b);
+  }
+  function bindToggle(selector, attr, key, parse) {
+    var btns = document.querySelectorAll(selector);
+    btns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        btns.forEach(function (b) { b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
+        state[key] = parse(btn.getAttribute(attr));
+        drawLocomo();
+      });
+    });
+  }
+  bindToggle("[data-bb]", "data-bb", "bb", String);
+  bindToggle("[data-metric]", "data-metric", "metric", Number);
+  drawLocomo();
+  renderTable(document.getElementById("lme-table"), LME_COLS, LME, function (r, c) { return r[2][c]; });
+
+  var caseTabs = Array.from(document.querySelectorAll("#case-study [role=tab]"));
+  function selectCase(selected) {
+    caseTabs.forEach(function (tab) {
+      var active = tab === selected;
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+      document.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
+    });
+  }
+  caseTabs.forEach(function (tab, i) {
+    tab.addEventListener("click", function () { selectCase(tab); });
+    tab.addEventListener("keydown", function (event) {
+      var next;
+      switch (event.key) {
+        case "ArrowRight": next = (i + 1) % caseTabs.length; break;
+        case "ArrowLeft": next = (i + caseTabs.length - 1) % caseTabs.length; break;
+        case "Home": next = 0; break;
+        case "End": next = caseTabs.length - 1; break;
+        default: return;
+      }
+      event.preventDefault();
+      selectCase(caseTabs[next]);
+      caseTabs[next].focus();
+    });
+  });
+
+  /* ------------------------------------------------------------------
+     Figure lightbox
+     ------------------------------------------------------------------ */
+  var dlg = document.getElementById("lightbox");
+  var dlgImg = document.getElementById("lightbox-img");
+  function openZoom(src, alt) {
+    dlgImg.src = src;
+    dlgImg.alt = alt || "";
+    if (typeof dlg.showModal === "function") { try { dlg.showModal(); } catch (e) { /* ignore */ } }
+  }
+  document.querySelectorAll("[data-zoom]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var img = btn.querySelector("img");
+      if (img) openZoom(img.currentSrc || img.src, img.alt);
+    });
+  });
+  document.getElementById("lightbox-close").addEventListener("click", function () { dlg.close(); });
+  dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
+
+  /* ------------------------------------------------------------------
+     BibTeX copy
+     ------------------------------------------------------------------ */
+  var copyBtn = document.getElementById("copy-bib");
+  copyBtn.addEventListener("click", function () {
+    var text = document.getElementById("bibtex-text").innerText;
+    function selectIt() {
+      var r = document.createRange();
+      r.selectNodeContents(document.getElementById("bibtex-text"));
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      copyBtn.textContent = "Press Ctrl+C";
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        copyBtn.textContent = "Copied";
+        setTimeout(function () { copyBtn.textContent = "Copy"; }, 1600);
+      }, selectIt);
+    } else { selectIt(); }
+  });
+})();
+</script>
+</body>
+</html>
